@@ -65,57 +65,6 @@
 
     .app-theme-toggle { position: static; z-index: auto; flex: 0 0 auto; }
 
-    .auth-screen {
-      position: fixed;
-      z-index: 9000;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      background: var(--bg);
-    }
-
-    .auth-screen[hidden] { display: none; }
-    .auth-card {
-      width: min(100%, 410px);
-      padding: 30px 24px;
-      border: 1px solid var(--line);
-      border-radius: 24px;
-      background: var(--panel);
-      text-align: center;
-      box-shadow: 0 18px 60px rgba(0,0,0,.14);
-    }
-
-    .auth-brand {
-      margin: 0 0 9px;
-      color: var(--lime);
-      font-size: 13px;
-      font-weight: 900;
-      letter-spacing: .18em;
-    }
-
-    .auth-card h1 { margin: 0; font-size: 25px; letter-spacing: -.04em; }
-    .auth-description { margin: 10px 0 22px; color: var(--muted); font-size: 13px; line-height: 1.55; }
-    .google-button {
-      width: 100%;
-      min-height: 52px;
-      padding: 0 16px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      color: var(--text);
-      background: var(--panel-soft);
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .google-button:disabled { opacity: .55; cursor: not-allowed; }
-    .auth-status { min-height: 34px; margin: 14px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
-    .auth-status.error { color: #c23c32; }
-    :root:not([data-theme="light"]) .auth-status.error { color: #ff9a90; }
-    .account-email { max-width: 180px; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-    .sign-out-button { min-width: 0; min-height: 38px; padding: 0 11px; border-radius: 12px; }
-
     .app {
       width: min(100%, 520px);
       min-height: 100vh;
@@ -569,16 +518,7 @@
   </style>
 </head>
 <body>
-  <button class="theme-toggle" id="themeButton" type="button" aria-label="Switch to light mode">Light mode</button>
-  <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
-    <div class="auth-card">
-      <p class="auth-brand">LRUN</p>
-      <h1 id="authTitle">Sign in to get moving</h1>
-      <p class="auth-description">Sign in or create an account with Google to use the community walk and run tracker.</p>
-      <button class="google-button" id="googleSignInButton" type="button" disabled>Continue with Google</button>
-      <p class="auth-status" id="authStatus" role="status" aria-live="polite">Checking sign-in configuration…</p>
-    </div>
-  </section>
+  <button class="theme-toggle" id="themeButton" type="button" aria-label="Switch to light mode" hidden>Light mode</button>
   <section class="startup-screen" id="startupScreen" aria-label="LRUN loading" aria-live="polite">
     <div class="startup-content">
       <div class="startup-caption">GET READY TO MOVE</div>
@@ -623,11 +563,9 @@
       }, 22);
     })();
   </script>
-  <main class="app" id="app" hidden>
+  <main class="app" id="app">
     <header>
-      <span class="account-email" id="accountEmail"></span>
-      <button class="secondary sign-out-button" id="signOutButton" type="button">Sign out</button>
-      <button class="theme-toggle app-theme-toggle" id="appThemeButton" type="button" aria-label="Switch to light mode" hidden>Light mode</button>
+      <button class="theme-toggle app-theme-toggle" id="appThemeButton" type="button" aria-label="Switch to light mode">Light mode</button>
       <button class="activity-select" id="activityButton" type="button" aria-label="Activity type: Run. Tap to change">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m13 5 2 3 3 1-2 2-1 4 3 4M11 9l-3 3-3 1m5-4 3 2-2 4-4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="4" r="2" fill="currentColor"/></svg>
         RUN
@@ -695,80 +633,6 @@
     </div>
   </dialog>
 
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script>
-    (() => {
-      const listeners = new Set();
-      let currentUser = null;
-      let initialized = false;
-      let auth = null;
-      let setupError = "";
-      window.LRUN_FIREBASE_CONFIG = window.LRUN_FIREBASE_CONFIG || {
-        apiKey: "YOUR_FIREBASE_API_KEY",
-        authDomain: "YOUR_FIREBASE_PROJECT.firebaseapp.com",
-        projectId: "YOUR_FIREBASE_PROJECT_ID",
-        appId: "YOUR_FIREBASE_APP_ID"
-      };
-      const firebaseConfig = window.LRUN_FIREBASE_CONFIG;
-      const configurationIsReady = ["apiKey", "authDomain", "projectId", "appId"].every((key) =>
-        typeof firebaseConfig[key] === "string" &&
-        firebaseConfig[key].length > 0 &&
-        !firebaseConfig[key].startsWith("YOUR_")
-      );
-      const notify = (user, error) => {
-        currentUser = user;
-        initialized = true;
-        listeners.forEach((listener) => listener(user, error));
-      };
-      const api = {
-        get configured() { return Boolean(auth); },
-        get setupError() { return setupError; },
-        onChange(listener) {
-          listeners.add(listener);
-          if (initialized) listener(currentUser, setupError ? new Error(setupError) : null);
-          return () => listeners.delete(listener);
-        },
-        signIn() {
-          if (!auth) return Promise.reject(new Error(setupError || "Google sign-in is unavailable."));
-          return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
-        },
-        signOut() {
-          if (!auth) return Promise.reject(new Error(setupError || "Sign-out is unavailable."));
-          return auth.signOut();
-        }
-      };
-      window.LRUN_AUTH = api;
-
-      if (!configurationIsReady) {
-        setupError = "Google sign-in is not configured. Add your Firebase web app settings to LRUN_FIREBASE_CONFIG in index.html.";
-        notify(null, new Error(setupError));
-        return;
-      }
-      if (!window.firebase || !firebase.auth) {
-        setupError = "Firebase could not load. Check your internet connection and reload the page.";
-        notify(null, new Error(setupError));
-        return;
-      }
-
-      try {
-        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-        auth = firebase.auth();
-        auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(() => {
-          auth.onAuthStateChanged(
-            (user) => notify(user, null),
-            (error) => notify(null, error)
-          );
-        }).catch((error) => {
-          setupError = `Could not initialize Google sign-in: ${error.message}`;
-          notify(null, error);
-        });
-      } catch (error) {
-        setupError = `Could not initialize Google sign-in: ${error.message}`;
-        notify(null, error);
-      }
-    })();
-  </script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     (() => {
@@ -794,9 +658,8 @@
         try {
           localStorage.setItem(themeStorageKey, nextTheme);
         } catch (error) {
-          $("authStatus").textContent = "Theme changed for this session, but could not be saved in browser storage.";
+          setNotice("Theme changed for this session, but could not be saved in browser storage.", true);
         }
-        $("authStatus").classList.remove("error");
       };
       $("themeButton").addEventListener("click", toggleTheme);
       $("appThemeButton").addEventListener("click", toggleTheme);
@@ -822,7 +685,7 @@
       let activityType = "RUN";
       let activityStartedAt = 0;
       let savedActivities = [];
-      let storageKey = "";
+      let storageKey = "lrun.savedActivities";
 
       const setNotice = (message, isError) => {
         $("notice").textContent = message;
@@ -1318,76 +1181,10 @@
         );
       };
 
-      const authScreen = $("authScreen");
-      const authStatus = $("authStatus");
-      const googleSignInButton = $("googleSignInButton");
-      const explainAuthError = (error) => {
-        if (error && error.code === "auth/popup-closed-by-user") return "Sign-in was cancelled. Select Continue with Google to try again.";
-        if (error && error.code === "auth/unauthorized-domain") return "This website domain is not authorized in your Firebase Authentication settings.";
-        return error && error.message ? error.message : "Google sign-in failed. Please try again.";
-      };
-      googleSignInButton.disabled = !window.LRUN_AUTH.configured;
-      googleSignInButton.addEventListener("click", async () => {
-        authStatus.classList.remove("error");
-        authStatus.textContent = "Opening Google sign-in…";
-        try {
-          await window.LRUN_AUTH.signIn();
-        } catch (error) {
-          authStatus.textContent = explainAuthError(error);
-          authStatus.classList.add("error");
-        }
-      });
-      $("signOutButton").addEventListener("click", async () => {
-        try {
-          await window.LRUN_AUTH.signOut();
-        } catch (error) {
-          setNotice(`Could not sign out: ${explainAuthError(error)}`, true);
-        }
-      });
-      window.LRUN_AUTH.onChange((user, error) => {
-        if (error) {
-          authStatus.textContent = explainAuthError(error);
-          authStatus.classList.add("error");
-        }
-        if (!user) {
-          if (state === "running") pauseActivity();
-          if (watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId);
-          watchId = null;
-          window.clearInterval(timerId);
-          window.removeEventListener("deviceorientation", onOrientation, true);
-          resetActivity();
-          storageKey = "";
-          savedActivities = [];
-          $("activityHistory").hidden = true;
-          $("accountEmail").textContent = "";
-          app.hidden = true;
-          authScreen.hidden = false;
-          $("themeButton").hidden = false;
-          $("appThemeButton").hidden = true;
-          if (!error && !window.LRUN_AUTH.configured) {
-            authStatus.textContent = window.LRUN_AUTH.setupError;
-            authStatus.classList.add("error");
-          }
-          googleSignInButton.disabled = !window.LRUN_AUTH.configured;
-          return;
-        }
-
-        authStatus.classList.remove("error");
-        authStatus.textContent = "";
-        $("accountEmail").textContent = user.email || user.displayName || "Signed in";
-        $("accountEmail").title = $("accountEmail").textContent;
-        app.hidden = false;
-        authScreen.hidden = true;
-        $("themeButton").hidden = true;
-        $("appThemeButton").hidden = false;
-        storageKey = `stride.savedActivities.${user.uid}`;
-        savedActivities = [];
-        $("activityHistory").hidden = true;
-        loadActivities();
-        updateStats();
-        window.setTimeout(() => map.invalidateSize(), 100);
-        requestCurrentLocation();
-      });
+      loadActivities();
+      updateStats();
+      window.setTimeout(() => map.invalidateSize(), 100);
+      requestCurrentLocation();
     })();
   </script>
 </body>
